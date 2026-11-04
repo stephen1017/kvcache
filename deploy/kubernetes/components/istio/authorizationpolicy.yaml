@@ -1,0 +1,36 @@
+# Once any ALLOW policy selects the pod, requests matching none of them are
+# denied with 403. These two policies are OR'ed.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: kvcache-admin
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kvcache
+  action: ALLOW
+  rules:
+    # Metrics, health and pprof; the NetworkPolicy limits callers to the monitoring namespace.
+    - to:
+        - operation:
+            ports: ["9090"]
+---
+# API callers, by mesh identity (cluster.local/ns/<namespace>/sa/<service-account>).
+# Overlays replace these rules with their real clients; the placeholder matches
+# nothing, so an overlay that forgets fails closed.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: kvcache-clients
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kvcache
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/replace-me/sa/replace-me"]
+      to:
+        - operation:
+            ports: ["8080"]

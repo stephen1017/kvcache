@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Shared by all environments. Deploy an overlay, not this base: overlays set
+# the namespace, the image tag and environment-specific sizing.
+namespace: kvcache
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: kvcache
+      app.kubernetes.io/managed-by: argocd
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - service.yaml
+  - networkpolicy.yaml
+  # Prometheus Operator CRDs; remove these two if your cluster scrapes via pod annotations only.
+  - servicemonitor.yaml
+  - prometheusrule.yaml

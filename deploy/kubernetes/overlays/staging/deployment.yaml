@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kvcache
+  labels:
+    app.kubernetes.io/name: kvcache
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kvcache
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kvcache
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: /metrics
+        proxy.istio.io/config: |
+          holdApplicationUntilProxyStarts: true
+          terminationDrainDuration: 25s
+    spec:
+      serviceAccountName: kvcache
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kvcache
+          image: ghcr.io/embark/kvcache
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: metrics
+              containerPort: 9090
+          env:
+            - name: CACHE_TTL
+              value: 30m
+            - name: CACHE_MAX_BYTES
+              value: "268435456"
+            - name: CACHE_SHARDS
+              value: "128"
+            - name: CACHE_DRAIN_DELAY
+              value: 5s
+            - name: CACHE_SHUTDOWN_TIMEOUT
+              value: 15s
+            - name: CACHE_LOG_LEVEL
+              value: INFO
+            - name: CACHE_ACCESS_LOG
+              value: "true"
+            - name: GOMEMLIMIT
+              value: 450MiB
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: metrics
+            periodSeconds: 2
+            failureThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

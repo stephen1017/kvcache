@@ -1,0 +1,14 @@
+# Production API callers, by mesh identity. Replace with the real clients;
+# add a methods: ["GET", "HEAD"] operation for read-only callers.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: kvcache-clients
+spec:
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/orders/sa/orders-api"]
+      to:
+        - operation:
+            ports: ["8080"]

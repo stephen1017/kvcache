@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kvcache
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kvcache
+  policyTypes: ["Ingress"]
+  ingress:
+    # API: only namespaces that opt in with the label kvcache-client="true".
+    #   kubectl label namespace <client-ns> kvcache-client=true
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kvcache-client: "true"
+      ports:
+        - port: http
+    # Admin (metrics, pprof): Prometheus only. Change the namespace if yours differs.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: metrics

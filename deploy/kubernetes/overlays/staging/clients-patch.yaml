@@ -1,0 +1,13 @@
+# Staging API callers, by mesh identity. Replace with the real clients.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: kvcache-clients
+spec:
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/orders-staging/sa/orders-api"]
+      to:
+        - operation:
+            ports: ["8080"]

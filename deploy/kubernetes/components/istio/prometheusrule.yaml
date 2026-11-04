@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kvcache-istio
+  labels:
+    app.kubernetes.io/name: kvcache
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: kvcache-istio
+      rules:
+        # Mesh denials never reach the app, so only Istio's metrics show them.
+        - alert: KvcacheMeshDenied
+          expr: |
+            sum by (destination_workload_namespace) (
+              rate(istio_requests_total{destination_workload="kvcache", reporter="destination", response_code="403"}[5m])
+            ) > 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Istio is rejecting requests to kvcache
+            description: A caller's service account is missing from the kvcache-clients AuthorizationPolicy, or something unexpected is calling the cache.

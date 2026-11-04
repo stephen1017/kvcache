@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: kvcache
+
+resources:
+  - ../../base
+  - statefulset.yaml
+  - service.yaml
+  - poddisruptionbudget.yaml
+
+# Mesh mTLS and per-caller authorization replace app-level tokens.
+components:
+  - ../../components/istio
+
+images:
+  - name: ghcr.io/embark/kvcache
+    newTag: "0.1.0" # bump on release; Argo CD deploys whatever is committed here
+
+patches:
+  - path: clients-patch.yaml

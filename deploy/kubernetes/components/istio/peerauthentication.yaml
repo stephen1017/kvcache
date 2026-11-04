@@ -1,0 +1,15 @@
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: kvcache
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kvcache
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    # Admin port: Prometheus usually scrapes without mesh certificates.
+    # Make it STRICT if your Prometheus runs with Istio certs.
+    "9090":
+      mode: PERMISSIVE

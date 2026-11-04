@@ -1,0 +1,7 @@
+# Sidecar injection. For ambient mode, use istio.io/dataplane-mode: ambient instead.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kvcache
+  labels:
+    istio-injection: enabled

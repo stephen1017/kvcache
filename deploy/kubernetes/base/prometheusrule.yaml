@@ -1,0 +1,75 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kvcache
+  labels:
+    app.kubernetes.io/name: kvcache
+    release: kube-prometheus-stack
+spec:
+  # Selectors use the scrape job (the metrics Service name) and group by namespace,
+  # so the same rules work for every overlay.
+  groups:
+    - name: kvcache
+      rules:
+        - alert: KvcacheDown
+          expr: |
+            sum by (namespace) (up{job="kvcache-metrics"}) == 0
+              or absent(up{job="kvcache-metrics"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: kvcache has no healthy scrape target
+            description: Prometheus has not scraped a healthy kvcache pod for 2 minutes.
+
+        - alert: KvcacheHighErrorRate
+          expr: |
+            sum by (namespace) (rate(kvcache_http_requests_total{job="kvcache-metrics", code="5xx"}[5m]))
+              / sum by (namespace) (rate(kvcache_http_requests_total{job="kvcache-metrics"}[5m])) > 0.01
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: More than 1% of kvcache requests fail with 5xx
+            description: Check pod logs for "panic serving request" and "request" entries at ERROR level.
+
+        - alert: KvcachePanics
+          expr: sum by (namespace) (increase(kvcache_http_panics_total{job="kvcache-metrics"}[10m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: kvcache recovered from a handler panic
+            description: Pod logs contain the stack trace ("panic serving request").
+
+        - alert: KvcacheSlowRequests
+          expr: |
+            histogram_quantile(0.99,
+              sum by (namespace, le) (rate(kvcache_http_request_duration_seconds_bucket{job="kvcache-metrics"}[5m]))) > 0.01
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: kvcache p99 server-side latency above 10ms
+            description: Usually CPU throttling or GC pressure. Check container CPU and go_gc_cycles_total; capture a CPU profile from /debug/pprof/profile.
+
+        - alert: KvcacheMemoryNearLimit
+          expr: |
+            max by (namespace) (go_memory_total_bytes{job="kvcache-metrics"} - go_memory_released_bytes{job="kvcache-metrics"})
+              / max by (namespace) (go_gomemlimit_bytes{job="kvcache-metrics"}) > 0.95
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: kvcache memory is close to GOMEMLIMIT
+            description: Lower CACHE_MAX_BYTES or raise the memory limit and GOMEMLIMIT together.
+
+        - alert: KvcacheHighEvictionRate
+          expr: |
+            sum by (namespace) (rate(kvcache_cache_evicted_total{job="kvcache-metrics"}[15m]))
+              / sum by (namespace) (rate(kvcache_cache_sets_total{job="kvcache-metrics"}[15m])) > 0.1
+          for: 30m
+          labels:
+            severity: info
+          annotations:
+            summary: Over 10% of writes evict a live entry
+            description: The cache is undersized for the workload; entries are dropped before their TTL.
